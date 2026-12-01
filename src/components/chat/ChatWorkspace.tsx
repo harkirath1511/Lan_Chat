@@ -38,7 +38,7 @@ import {
   UserPlus,
   Radio,
 } from 'lucide-react';
-import { getSavedServerConfig } from '../../utils/apiConfig';
+import { getAuthToken, getSavedServerConfig } from '../../utils/apiConfig';
 
 interface ChatWorkspaceProps {
   onNavigateHome: () => void;
@@ -246,11 +246,8 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onNavigateHome }) 
 
     const unsubConv = chatService.subscribe('conversationUpdated', (conv) => {
       setConversations((prev) => {
-        const idx = prev.findIndex((c) => c.id === conv.id);
-        if (idx !== -1) {
-          const updated = [...prev];
-          updated[idx] = conv;
-          return updated;
+        if (prev.some((c) => c.id === conv.id)) {
+          return prev.map((c) => (c.id === conv.id ? conv : c));
         }
         return [conv, ...prev];
       });
@@ -278,6 +275,12 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onNavigateHome }) 
       unsubAuth();
     };
   }, [activeConversationId, preferences.soundEnabled, onNavigateHome]);
+
+  useEffect(() => {
+    if (isRealMode && getAuthToken() && chatService.getConnectionState() === 'disconnected') {
+      void chatService.connect(getSavedServerConfig());
+    }
+  }, [isRealMode]);
 
   // Handle scroll detection
   const handleScroll = () => {
@@ -369,7 +372,6 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onNavigateHome }) 
   // Handle create channel
   const handleCreateChannel = async (name: string, description: string) => {
     const created = await chatService.createChannel(name, description);
-    setConversations((prev) => [created, ...prev]);
     setActiveConversationId(created.id);
     return created;
   };
@@ -410,10 +412,10 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onNavigateHome }) 
 
   // Filter messages by search query
   const displayedMessages = messages.filter((m) =>
-    searchQuery.trim() === ''
-      ? true
-      : m.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.senderName.toLowerCase().includes(searchQuery.toLowerCase())
+    m.conversationId === activeConversationId &&
+    (searchQuery.trim() === '' ||
+      m.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      m.senderName.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   // Group messages by date
@@ -1015,7 +1017,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onNavigateHome }) 
                 onChange={(e) => handleDraftChange(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={preferences.compactMode ? 1 : 2}
-                placeholder={`Message #${activeConversation.name}... (Enter to send, Shift+Enter for newline)`}
+                placeholder={`Message ${activeConversation.type === 'channel' ? '#' : ''}${activeConversation.name}... (Enter to send, Shift+Enter for newline)`}
                 className="w-full bg-transparent text-xs sm:text-sm text-[#202522] placeholder:text-[#777D76]/70 focus:outline-none resize-none px-2 py-1 leading-relaxed"
               />
 
@@ -1291,6 +1293,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({ onNavigateHome }) 
 
       <SettingsModal
         isOpen={isSettingsOpen}
+        isRealMode={isRealMode}
         onClose={() => setIsSettingsOpen(false)}
         preferences={preferences}
         onUpdatePreferences={(newPrefs) => setPreferences((prev) => ({ ...prev, ...newPrefs }))}

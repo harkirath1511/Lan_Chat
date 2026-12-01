@@ -12,9 +12,14 @@ import com.common.chat.repository.ConversationMemberRepository;
 import com.common.chat.repository.ConversationRepository;
 import com.common.chat.repository.MessageRepository;
 import com.common.chat.repository.UserRepository;
+import com.common.chat.websocket.WsEnvelope;
+import com.common.chat.websocket.WsEventPublisher;
+import com.common.chat.websocket.WsEventType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.*;
@@ -29,6 +34,7 @@ public class ConversationService {
     private final UserRepository userRepository;
     private final UserService userService;
     private final PresenceService presenceService;
+    private final WsEventPublisher eventPublisher;
 
     private static final Set<String> DEFAULT_CHANNELS = Set.of("chan_general", "chan_project", "chan_study");
 
@@ -37,13 +43,15 @@ public class ConversationService {
                                MessageRepository messageRepository,
                                UserRepository userRepository,
                                UserService userService,
-                               PresenceService presenceService) {
+                               PresenceService presenceService,
+                               WsEventPublisher eventPublisher) {
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.userService = userService;
         this.presenceService = presenceService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -129,6 +137,16 @@ public class ConversationService {
         String m2 = "cm_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         memberRepository.save(new ConversationMemberEntity(m1, convId, userId, now, 0L));
         memberRepository.save(new ConversationMemberEntity(m2, convId, targetUserId, now, 0L));
+
+        ConversationDto recipientView = mapToDto(entity, targetUserId);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_COMMITTED) {
+                    eventPublisher.sendToUser(targetUserId, WsEnvelope.of(WsEventType.CONVERSATION_UPDATED, recipientView));
+                }
+            }
+        });
 
         return mapToDto(entity, userId);
     }

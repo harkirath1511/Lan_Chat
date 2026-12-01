@@ -651,9 +651,9 @@ export class JavaChatService implements ChatService {
     const baseUrl = getRestBaseUrl(this.serverConfig.host, this.serverConfig.port);
     const resp = await fetch(`${baseUrl}/api/conversations/${conversationId}/messages?limit=50`, {
       headers: { Authorization: `Bearer ${token}` },
-    });
+    }).catch(() => null);
 
-    if (!resp.ok) {
+    if (!resp?.ok) {
       return this.conversationMessages[conversationId] || [];
     }
 
@@ -674,8 +674,22 @@ export class JavaChatService implements ChatService {
       };
     });
 
-    this.conversationMessages[conversationId] = serverMessages;
-    return [...serverMessages];
+    // Messages can arrive over the socket while the history snapshot is loading.
+    const serverIds = new Set(serverMessages.map((message) => message.id));
+    const confirmedClientIds = new Set(
+      serverMessages.filter((message) => message.isCurrentUser).map((message) => message.clientMessageId)
+    );
+    const oldestServerSequence = serverMessages[0]?.sequenceNum ?? 0;
+    const liveMessages = (this.conversationMessages[conversationId] || []).filter((message) =>
+      !serverIds.has(message.id) &&
+      (message.sequenceNum === undefined || message.sequenceNum >= oldestServerSequence) &&
+      !(message.isCurrentUser && confirmedClientIds.has(message.clientMessageId))
+    );
+    const history = [...serverMessages, ...liveMessages].sort(
+      (a, b) => (a.sequenceNum ?? Number.MAX_VALUE) - (b.sequenceNum ?? Number.MAX_VALUE)
+    );
+    this.conversationMessages[conversationId] = history;
+    return [...history];
   }
 
   public async loadOlderHistory(conversationId: string, cursor: number): Promise<Message[]> {

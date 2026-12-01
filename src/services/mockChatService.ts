@@ -480,6 +480,7 @@ export class MockChatService implements ChatService {
       };
       this.conversations = [existing, ...this.conversations];
       this.saveToStorage();
+      this.emit('conversationUpdated', existing);
     }
     return existing;
   }

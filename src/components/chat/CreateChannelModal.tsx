@@ -39,8 +39,8 @@ export const CreateChannelModal: React.FC<CreateChannelModalProps> = ({
       setDescription('');
       setError(null);
       onClose();
-    } catch {
-      setError('Could not create channel. Try again.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not create channel. Try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -118,10 +118,6 @@ export const CreateChannelModal: React.FC<CreateChannelModalProps> = ({
               className="w-full bg-[#E5E0D7]/40 border border-[#202522]/20 rounded-xl p-3 text-sm text-[#202522] focus:outline-none focus:border-[#294E43] resize-none"
             />
           </div>
-
-          <p className="text-[11px] text-[#777D76]">
-            This channel will be discoverable by all simulated peers on subnet 192.168.1.0/24.
-          </p>
 
           <div className="flex items-center justify-end gap-3 pt-2">
             <button

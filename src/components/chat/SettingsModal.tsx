@@ -9,6 +9,7 @@ export interface ChatPreferences {
 
 interface SettingsModalProps {
   isOpen: boolean;
+  isRealMode: boolean;
   onClose: () => void;
   preferences: ChatPreferences;
   onUpdatePreferences: (prefs: Partial<ChatPreferences>) => void;
@@ -17,6 +18,7 @@ interface SettingsModalProps {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
+  isRealMode,
   onClose,
   preferences,
   onUpdatePreferences,
@@ -193,34 +195,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span>TRANSPORT ADAPTER</span>
             </div>
             <p className="text-[11px] leading-relaxed">
-              Currently running in simulated mock mode with simulated peer replies. When running against the Java WebSocket server, the client will connect via ws://&lt;host&gt;:&lt;port&gt;/ws.
+              {isRealMode
+                ? 'Connected to the Java server. Live messages use WebSocket at /ws/chat.'
+                : 'Demo mode uses simulated peer replies and stores conversations in this browser.'}
             </p>
           </div>
 
           {/* Reset Demo Data Action */}
-          <div className="pt-2 border-t border-[#202522]/10 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-semibold text-[#202522]">
-                Reset Demo Data
+          {!isRealMode && (
+            <div className="pt-2 border-t border-[#202522]/10 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-semibold text-[#202522]">
+                  Reset Demo Data
+                </div>
+                <div className="text-[11px] text-[#777D76]">
+                  Clear simulated messages and restore initial channels
+                </div>
               </div>
-              <div className="text-[11px] text-[#777D76]">
-                Clear simulated messages and restore initial channels
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Reset all demo messages and channels to default?')) {
+                    onResetDemoData();
+                    onClose();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D36C43] hover:bg-[#D36C43]/10 border border-[#D36C43]/30 rounded-lg transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Reset State</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm('Reset all demo messages and channels to default?')) {
-                  onResetDemoData();
-                  onClose();
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D36C43] hover:bg-[#D36C43]/10 border border-[#D36C43]/30 rounded-lg transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Reset State</span>
-            </button>
-          </div>
+          )}
         </div>
       </div>
     </div>
