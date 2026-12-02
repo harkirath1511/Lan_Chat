@@ -24,9 +24,9 @@ export function getSavedServerConfig(): SavedServerConfig {
     // Ignore
   }
 
-  // If in browser and running on port 8080 (combined package), default to current host
+  // HTTPS deployments use the proxy's public port, while local installs use 8080.
   const defaultHost = window.location.hostname || 'localhost';
-  const defaultPort = window.location.port ? Number(window.location.port) : 8080;
+  const defaultPort = Number(window.location.port) || (window.location.protocol === 'https:' ? 443 : 8080);
   return { host: defaultHost, port: defaultPort };
 }
 

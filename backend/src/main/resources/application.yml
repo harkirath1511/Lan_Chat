@@ -27,7 +27,7 @@ spring:
 
 common:
   chat:
-    allowed-origins: ${COMMON_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080}
+    allowed-origins: ${COMMON_ALLOWED_ORIGINS:${RENDER_EXTERNAL_URL:http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080}}
     session-token-validity-hours: 72
     heartbeat-interval-seconds: 25
     heartbeat-timeout-seconds: 60
